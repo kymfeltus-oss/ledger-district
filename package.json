@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint . --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/integrations.test.ts tests/calculators.test.ts && node --test tests/readiness-alert.test.mjs",
+    "test": "node --experimental-strip-types --test tests/integrations.test.ts tests/calculators.test.ts && node --test tests/readiness-alert.test.mjs tests/diagnostic-scanner.test.mjs",
     "test:providers": "node --experimental-strip-types --import ./tests/integration-fixture-loader.mjs --test tests/integration-fixtures.test.mjs"
   },
   "dependencies": {
