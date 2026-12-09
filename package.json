@@ -1,0 +1,32 @@
+{
+  "name": "ledger-district",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --ignore-pattern .next",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/integrations.test.ts tests/calculators.test.ts",
+    "test:providers": "node --experimental-strip-types --import ./tests/integration-fixture-loader.mjs --test tests/integration-fixtures.test.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "pg": "8.23.1",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.5.1",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}

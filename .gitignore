@@ -1,0 +1,23 @@
+.next/
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel/
+
+.vercel
+.env*
+
+# Local operating data and credentials
+*.sqlite
+*.sqlite3
+*.sqlite*
+*.db
+*.dpapi
+*.pem
+*.pfx
+*.log
+__pycache__/
+*.pyc
+next-env.d.ts
+!.env.example
