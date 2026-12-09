@@ -65,8 +65,8 @@
 <script>
 'use strict';
 const WEBHOOK_URL = location.origin === 'https://www.ledgerdistrict.com' ? '/api/readiness-alert' : '';
-const CONSULTATION_URL = ''; // Optional verified scheduling URL.
-const REQUEST_WEBHOOK_URL = ''; // HTTPS receiver implementing the service-request receipt contract.
+const CONSULTATION_URL = location.origin === 'https://www.ledgerdistrict.com' ? 'https://www.ledgerdistrict.com/appointment-calendar' : '';
+const REQUEST_WEBHOOK_URL = location.origin === 'https://www.ledgerdistrict.com' ? '/api/readiness-request' : '';
 const EMAIL = 'info@ledgerdistrict.com';
 const $ = id => document.getElementById(id);
 const node = (tag,text,cls) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};

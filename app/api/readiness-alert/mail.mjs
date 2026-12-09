@@ -48,6 +48,15 @@ function configuration(env) {
     : null;
 }
 
+function crmConfiguration(env) {
+  return env.VERCEL === '1' && env.VERCEL_ENV === 'production' &&
+    env.LD_PUBLIC_INQUIRIES_ENABLED === 'true' &&
+    /^[a-z0-9.-]+\.neon\.tech$/i.test(env.LD_PROD_DB_HOST || '') &&
+    !(env.LD_PROD_DB_HOST || '').includes('-pooler.') &&
+    typeof env.LD_PROD_WEB_PASSWORD === 'string' && env.LD_PROD_WEB_PASSWORD.length >= 24 &&
+    /^[0-9a-f]{64}$/i.test(env.LD_INQUIRY_RATE_SECRET || '');
+}
+
 export function readinessStatus(env) {
   return reply({ enabled: Boolean(configuration(env)) });
 }
@@ -78,13 +87,16 @@ function formatAssessment(input) {
 
   return {
     id: input.lead_id,
+    name,
+    company,
+    address,
     text: ['Ledger District Financial Readiness Check', `Reference: ${input.lead_id}`, '',
       `Name: ${name}`, `Email: ${address}`, `Company: ${company}`, ...profile,
       '', `Self-reported readiness score: ${score}/80`, '', ...answers].join('\n'),
   };
 }
 
-export async function submitReadiness(request, env, send = fetch) {
+export async function submitReadiness(request, env, send = fetch, writeCrm = null) {
   if (request.headers.get('host') !== host || request.headers.get('origin') !== `https://${host}`) {
     return reply({ error: 'Submit from the Ledger District readiness page.' }, 403);
   }
@@ -102,13 +114,17 @@ export async function submitReadiness(request, env, send = fetch) {
   if (!assessment) return reply({ error: 'Complete the assessment and confirm consent.' }, 400);
 
   const config = configuration(env);
-  if (!config) return reply({ error: 'Online assessment delivery is unavailable.' }, 503);
+  if (!config || !crmConfiguration(env) || typeof writeCrm !== 'function') {
+    return reply({ error: 'Online assessment delivery is unavailable.' }, 503);
+  }
   const client = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() ?? '';
   if (!withinBudget(isIP(client) ? client : 'unknown')) {
     return reply({ error: 'Too many attempts. Try again later.' }, 429);
   }
 
   try {
+    await writeCrm(assessment);
+    const providerMessage = assessment.text;
     const result = await send('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -117,7 +133,7 @@ export async function submitReadiness(request, env, send = fetch) {
         'Idempotency-Key': `ledger-district-readiness/${assessment.id}`,
       },
       body: JSON.stringify({ from: `Ledger District <${config.from}>`, to: [recipient],
-        subject: 'Ledger District Financial Readiness Check', text: assessment.text }),
+        subject: 'Ledger District Financial Readiness Check', text: providerMessage }),
       redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000),
     });
     if (result.ok && typeof (await result.json()).id === 'string') {
