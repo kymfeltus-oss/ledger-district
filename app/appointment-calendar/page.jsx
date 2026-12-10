@@ -4,6 +4,7 @@ import { readCalendar } from './calendar.mjs';
 import { checkoutStore } from '../api/checkout/db.mjs';
 import { liveCheckoutConfig, slotLabel } from '../../lib/live-checkout-config.mjs';
 import CheckoutForm from './checkout-form';
+import { CONSULTATION_POLICY } from '../../lib/consultation-policy.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const metadata={title:'Consultation availability | Ledger District',robots:{index:false,follow:false}};
@@ -19,7 +20,7 @@ export default async function AppointmentCalendar(){
     <p>We confirm your appointment after Stripe verifies payment.</p>
     {slots === null ? <p>Availability is temporarily unavailable.</p>
       : slots.length ? <CheckoutForm slots={slots} />
-      : <p>No open appointments are listed in the next 14 days.</p>}
+      : <p>No open appointments are listed in the next {CONSULTATION_POLICY.windowDays} days.</p>}
     <Link href="/consultation">Request a consultation</Link>
   </section></main>;
  }
