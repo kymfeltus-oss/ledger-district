@@ -35,4 +35,10 @@ ORDER BY 1;
 SELECT status, count(*) AS slots, min(starts_at) AS first_start, max(starts_at) AS last_start
 FROM ledger_district.consultation_slots GROUP BY status ORDER BY status;
 
+-- 6. Platform (Command Center) migration and its dedicated role.
+SELECT
+  to_regclass('ledger_district.platform_members') IS NOT NULL AS platform_sql_applied,
+  EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ld_platform_web') AS platform_role_exists,
+  EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ld_platform_web' AND rolcanlogin) AS platform_role_can_login;
+
 ROLLBACK;

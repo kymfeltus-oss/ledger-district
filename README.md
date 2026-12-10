@@ -41,3 +41,29 @@ Apply `db/live-checkout.sql` as the Ledger District Production database owner. T
 The live Stripe event destination listens on `/api/stripe/webhook`. The checkout status page and diagnostic access endpoint read confirmed receipts. The signed webhook verifies the Stripe Session, records the payment and CRM receipt, confirms an eligible held appointment, and sends separate customer and owner emails. Review payments marked `review` and email retries that exceed the deduplication window. Send virtual meeting joining details after a confirmed appointment.
 
 Run `npm test` and `npm run test:providers` for the application and isolated checkout fixtures.
+
+## Command Center platform (`/platform`)
+
+Client, owner and professional workspaces: cascading registration with deterministic classification,
+automated staff handoff (work queue + owner notifications), Compliance360 evidence review and obligation
+register, Texas Comptroller public-record lookups, three-signer close control, marketing pipeline, and a
+hash-chained audit log. Rules-first; no AI. Closed (`/platform` says "not open yet", the API returns 503)
+until every item below is done.
+
+Security model: invitation-only accounts, scrypt passwords, mandatory TOTP on every sign-in with replay
+protection, 5-failure lockout, hashed server-side sessions in `__Host-` cookies, a fresh TOTP within
+15 minutes for sensitive actions, and Postgres row-level security under the dedicated `ld_platform_web`
+role so each request sees only its own organization's or assigned engagements.
+
+Activation (owner):
+1. Run `db/checks/payment-readiness.sql` (read-only) in Neon, then apply `db/platform.sql` as the database
+   owner after `db/live-checkout.sql`. Rollback: `db/rollback/platform.down.sql`.
+2. `ALTER ROLE ld_platform_web LOGIN PASSWORD '<24+ random characters>';`
+3. In Vercel production set `LD_PLATFORM_DB_PASSWORD`, `LD_PLATFORM_DATA_KEY` (64 hex characters,
+   e.g. `openssl rand -hex 32`; encrypts MFA seeds) and, when issued, `TEXAS_COMPTROLLER_API_KEY`.
+   Set `LD_PLATFORM_ENABLED=true` last.
+4. `node scripts/platform-bootstrap-owner.mjs <email> "<name>"`, run the printed SQL in Neon and open the
+   printed single-use link to set your password and authenticator. Invite everyone else from Team & clients.
+
+The financial rules in `lib/platform/rules.mjs` are a draft: client scores stay withheld and close periods
+cannot open until a qualified professional approves them (status `approved`, `approved_by`, `effective_from`).
