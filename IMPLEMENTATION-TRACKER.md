@@ -60,7 +60,7 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 ### 7. Professional & Employee Command Center — Partial
 
 - Preparer, reviewer, and approver roles, assignment scopes, evidence findings, handoff tasks, and close approvals exist.
-- Fixed staff task completion so both the HTTP workflow and PostgreSQL row policy require the assigned task role; added regression coverage preventing a preparer from completing a reviewer task.
+- Restricted staff task reads and completion to the assigned role in the UI, query, HTTP workflow, and PostgreSQL row policy; added regression coverage preventing preparers from seeing or completing reviewer-only tasks.
 - Remaining: fuller entity/module assignment scopes, task evidence and acceptance criteria, export/time limits, offboarding, privileged support sessions, and authorized staff data-access review.
 
 ### 8. Engagement handoff and monthly accounting workflows — Partial
@@ -119,7 +119,7 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 ### 17. Security & Trust Center — Partial
 
 - Invitation-only authentication, scrypt password hashes, replay-protected TOTP, lockout, hashed secure sessions, recent-MFA checks, role and tenant checks, AES-GCM MFA-seed sealing, and hash-chained audit are implemented and covered by tests.
-- Fixed PostgreSQL task-row policy so staff can update only their assigned task role. Rollback now uses explicit function signatures, avoids CASCADE, preserves the operator-managed runtime role/schema permission, and warns that backup is required before destroying platform records.
+- Fixed PostgreSQL task read/update policies so staff can read and update only tasks for their assigned role. Owner outbox review is recent-MFA-gated and hash-chain audited. Rollback uses explicit function signatures, avoids CASCADE, preserves the operator-managed runtime role/schema permission, and warns that backup is required before destroying platform records.
 - Remaining: data inventory/retention/deletion/legal hold, private object storage, restore drills, incident response, WISP/vendor evidence, verified-control registry, export/revocation interface, and independent security review. No certification is claimed.
 
 ### 18. PostgreSQL production architecture — Partial; production migration not authorized
@@ -149,7 +149,7 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 - Lint: passed with zero warnings. Typecheck: passed. Optimized production build: passed; generated all 23 static pages and included `/api/platform/[action]`, `/platform`, and `/portal` routes. `git diff --check`: passed.
 - Browser smoke: desktop public homepage and private gate; 390px responsive mobile homepage and expandable menu; default viewport restored afterward.
 - Vercel deployment has not been triggered. The required Vercel MCP tools are not connected/available in this session; the deployment skill requires those tools and does not permit inventing a deployment result. Keep the production URL unset until the Vercel integration is available.
-- Validated implementation commit: `aec0d47` (`Harden-platform-workflows-and-release-gates`) on `ledger-platform-integration`; the worktree is clean after this tracker update. Deployment remains separate and blocked until the Vercel capability is available; production database migrations remain gated.
+- Validated code commits: `aec0d47` (`Harden-platform-workflows-and-release-gates`) and `5e45dd3` (`Restrict-staff-task-visibility-and-audit-reviews`) on `ledger-platform-integration`. The tracker records deployment status and outstanding external gates. Deployment remains blocked until the Vercel capability is available; production database migrations remain gated.
 
 ## Cross-cutting execution log
 
@@ -158,8 +158,8 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 - 2026-12-10: refreshed the isolated checkout from `origin/main`; retained the owner platform snapshot in Git stash and preserved the availability change in history.
 - 2026-12-10: removed only the checkout-local dependency junction after verifying its external target; the target was preserved and an offline lockfile install completed.
 - 2026-12-10: added role-bound staff task completion, recent-MFA outbox review, rule release validation, fail-closed draft scoring, an inquiry-only software marketplace, and regression tests.
-- 2026-12-10: completed package, application, provider-fixture, lint, typecheck, production-build, and desktop/mobile smoke checks.
-- 2026-12-10: committed validated implementation as `aec0d47`; no production migration or deployment was triggered.
+- 2026-12-10: completed package (7/7), application (31/31), provider-fixture (5/5), lint, typecheck, production-build, and desktop/mobile smoke checks. The final role-read visibility and outbox-audit correction passed the full suite before commit 5e45dd3.
+- 2026-12-10: committed validated code as `aec0d47` and `5e45dd3`; no production migration or deployment was triggered.
 
 ## Owner and external dependencies
 
