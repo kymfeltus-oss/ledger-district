@@ -2,6 +2,7 @@ import type {Metadata} from "next";
 import {redirect} from "next/navigation";
 import {createHash} from "node:crypto";
 import {productionPool,writeInquiry} from "../../api/website-inquiry/db.mjs";
+import {POST as verifyDiagnosticPayment} from "../../api/diagnostic/status/route.js";
 export const metadata:Metadata={title:"Payment status | Ledger District",robots:{index:false,follow:false},referrer:"no-referrer"};
 // eslint-disable-next-line @next/next/no-html-link-for-pages -- Full document navigation required by website controller.
 function deterministicUuid(value:string){
@@ -16,13 +17,13 @@ export default async function Status({searchParams}:{searchParams:Promise<{sessi
  const key=process.env.STRIPE_TEST_SECRET_KEY;
  if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id) && /^sk_test_[A-Za-z0-9]+$/.test(key||"")){
   try{
-    const diagnostic=await fetch("https://www.ledgerdistrict.com/api/diagnostic/status",{
-     method:"POST",headers:{Host:"www.ledgerdistrict.com",Origin:"https://www.ledgerdistrict.com","Content-Type":"application/json"},
+    const diagnosticRequest=new Request("https://www.ledgerdistrict.com/api/diagnostic/status",{
+     method:"POST",headers:{host:"www.ledgerdistrict.com",origin:"https://www.ledgerdistrict.com","content-type":"application/json"},
      body:JSON.stringify({session_id,assessment_id:deterministicUuid(`ledger-district-assessment/${session_id}`),
       name:"Gate 3 Test",email:"gate3-test@example.com",company:"Ledger District Test",
       findings:["Statement format: pending customer assessment","Evidence coverage: 67%","Reconciliation exceptions: 0"]}),
-     redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
-    }).catch(()=>null);
+    });
+    const diagnostic=await verifyDiagnosticPayment(diagnosticRequest).catch(()=>null);
     if(diagnostic?.ok){const verified=await diagnostic.json().catch(()=>null);if(verified?.accepted===true&&verified?.session_id===session_id){redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);}}
    const response=await fetch(`https://api.stripe.com/v1/checkout/sessions/${session_id}`,{
     headers:{Authorization:`Bearer ${key}`,"Stripe-Version":"2026-09-30.endive"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
