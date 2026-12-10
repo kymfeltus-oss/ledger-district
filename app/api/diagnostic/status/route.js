@@ -112,22 +112,21 @@ export async function POST(request) {
     }, ipToken);
     if (crmReceipt !== receiptId) throw new Error('CRM mismatch');
 
+    let emailAccepted = false;
     if (process.env.RESEND_API_KEY && process.env.LD_READINESS_FROM_EMAIL) {
       const text = [
         'Ledger District $99 Zero-Upload P&L Diagnostic',
         `CRM receipt: ${crmReceipt}`,
         `Stripe session: ${input.session_id}`,
-        `Assessment reference: ${assessmentId}`,
         `Name: ${name}`,
         `Email: ${address}`,
         `Company: ${company}`,
         '',
-        'Redacted findings:',
-        ...(findings.length ? findings.map(v => `- ${v}`) : ['- No statement findings were supplied']),
-        '',
+        'Redacted findings are associated with the CRM receipt only.',
         'No source statement, uploaded file or confidential financial document was received.',
       ].join('\n');
-      const sent = await fetch('https://api.resend.com/emails', {
+      try {
+        const sent = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
@@ -143,10 +142,13 @@ export async function POST(request) {
         redirect: 'error',
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),
-      });
-      if (!sent.ok) throw new Error('Email not accepted');
+        });
+        emailAccepted = sent.ok;
+      } catch {
+        emailAccepted = false;
+      }
     }
-    return reply({ accepted: true, session_id: input.session_id, receipt_id: crmReceipt }, 202);
+    return reply({ accepted: true, session_id: input.session_id, receipt_id: crmReceipt, email_accepted: emailAccepted }, 202);
   } catch {
     return reply({ error: 'Verified payment receipt could not be confirmed.' }, 502);
   }
