@@ -15,9 +15,6 @@ export default async function Status({searchParams}:{searchParams:Promise<{sessi
  const {session_id}=await searchParams;
  const testEnabled=process.env.LD_TEST_CHECKOUTS_ENABLED==="true";
  const key=process.env.STRIPE_TEST_SECRET_KEY;
- if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id)){
-  redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);
- }
  if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id) && /^sk_test_[A-Za-z0-9]+$/.test(key||"")){
   try{
     const diagnosticRequest=new Request("https://www.ledgerdistrict.com/api/diagnostic/status",{
