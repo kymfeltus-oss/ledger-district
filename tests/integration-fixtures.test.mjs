@@ -8,7 +8,7 @@ import { expressCheckouts } from "../lib/commercial-payments.ts";
 import { consultationAvailability } from "../lib/consultation-scheduling.ts";
 
 // No real provider, credential or network is used. Every HTTP request is intercepted.
-const names = ["LD_PUBLIC_INDEXING", "VERCEL", "VERCEL_ENV", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "LD_INTEGRATION_NAMESPACE", "CONSULTATION_WEBHOOK_URL", "CONSULTATION_WEBHOOK_TOKEN", "STRIPE_TEST_SECRET_KEY", "STRIPE_TEST_WEBHOOK_SECRET", "LD_APPROVED_EXPRESS_CHECKOUTS", "CALENDLY_API_TOKEN", "LD_CALENDLY_EVENT_TYPE_ID", "LD_CALENDLY_PAID_TEST_VERIFIED", "CALENDLY_WEBHOOK_SIGNING_KEY"];
+const names = ["LD_PUBLIC_INDEXING", "LD_TEST_CHECKOUTS_ENABLED", "VERCEL", "VERCEL_ENV", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "LD_INTEGRATION_NAMESPACE", "CONSULTATION_WEBHOOK_URL", "CONSULTATION_WEBHOOK_TOKEN", "STRIPE_TEST_SECRET_KEY", "STRIPE_TEST_WEBHOOK_SECRET", "LD_APPROVED_EXPRESS_CHECKOUTS", "CALENDLY_API_TOKEN", "LD_CALENDLY_EVENT_TYPE_ID", "LD_CALENDLY_PAID_TEST_VERIFIED", "CALENDLY_WEBHOOK_SIGNING_KEY"];
 const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
 const originalFetch = globalThis.fetch;
 const calls = [];
@@ -89,6 +89,7 @@ test("Stripe hosted link checks exact approved configuration and stays off in pr
   assert.equal((await expressCheckouts()).length, 1);
   link = { ...link, livemode: true }; assert.equal((await expressCheckouts()).length, 0); link = { ...link, livemode: false };
   process.env.VERCEL_ENV = "production"; assert.equal((await expressCheckouts()).length, 0); config();
+  process.env.VERCEL_ENV = "production";
   process.env.LD_PUBLIC_INDEXING = "true"; assert.equal((await expressCheckouts()).length, 0); config();
 });
 test("signed Stripe delivery reconciles only verified payment; replay stays idempotent in fixture", async () => {

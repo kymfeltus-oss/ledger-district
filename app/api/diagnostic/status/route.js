@@ -24,6 +24,13 @@ function deterministicUuid(value) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 function configuration(env) {
+  if (env.VERCEL_ENV === 'production' && env.LD_TEST_CHECKOUTS_ENABLED === 'true') {
+    if (!/^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY || '') ||
+        !/^plink_[A-Za-z0-9]+$/.test(env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID || '') ||
+        !/^https:\/\/buy\.stripe\.com\/test_[A-Za-z0-9]+$/.test(env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL || '')) return null;
+    return { key: env.STRIPE_TEST_SECRET_KEY, live: false, link: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL,
+      paymentLinkId: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID };
+  }
   if (env.VERCEL === '1' && env.VERCEL_ENV === 'production') {
     if (env.LD_DIAGNOSTIC_LIVE_ENABLED !== 'true') return null;
     if (!/^sk_live_[A-Za-z0-9]+$/.test(env.STRIPE_LIVE_SECRET_KEY || '') ||

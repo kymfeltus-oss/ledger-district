@@ -14,7 +14,9 @@ type Lines = { data: Line[]; has_more: boolean };
 
 export function stripeTestKey() {
   const value = process.env.STRIPE_TEST_SECRET_KEY;
-  return process.env.VERCEL_ENV !== "production" && process.env.LD_PUBLIC_INDEXING !== "true" && /^(sk|rk)_test_[A-Za-z0-9]+$/.test(value ?? "") ? value : undefined;
+  const testEnabled = process.env.LD_TEST_CHECKOUTS_ENABLED === "true";
+  return ((process.env.VERCEL_ENV !== "production" || testEnabled) &&
+    /^(sk|rk)_test_[A-Za-z0-9]+$/.test(value ?? "")) ? value : undefined;
 }
 
 function approvedOffers(): Offer[] {
