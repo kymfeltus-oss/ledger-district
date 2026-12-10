@@ -6,10 +6,10 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 
 ## Baseline and protected boundaries
 
-- Implementation checkout: \`C:\Users\kymfe\.codex\worktrees\platform-workstreams\ledger-district\`, branch \`ledger-platform-integration\`.
-- The checkout includes refreshed \`origin/main\` at \`0b067390a418b86200ea11989762c012ca856ff1\`, containing required commit \`0de2b25\`, and the availability rollback/readiness change \`f7e4ee0\` in its ancestry.
+- Implementation checkout: `C:\Users\kymfe\.codex\worktrees\platform-workstreams\ledger-district`, branch `ledger-platform-integration`.
+- The checkout includes refreshed `origin/main` at `0b067390a418b86200ea11989762c012ca856ff1`, containing required commit `0de2b25`, and the availability rollback/readiness change `f7e4ee0` in its ancestry.
 - The user’s isolated owner-platform snapshot was preserved in Git stash before the rebase. Only this task’s listed source files and this tracker are modified in the implementation checkout; the website owner checkout was not edited.
-- ZIP: \`C:\Users\kymfe\Downloads\Ledger_District_Remaining_Platform_Implementation.zip\`. CRC verification passed for all 20 archive entries (16 regular files). The separate \`10-Platform-Implementation-Package\verified-archive-import\ledger-district-platform\` extraction matches all 16 regular files by SHA-256. No prior extraction was overwritten.
+- ZIP: `C:\Users\kymfe\Downloads\Ledger_District_Remaining_Platform_Implementation.zip`. CRC verification passed for all 20 archive entries (16 regular files). The separate `10-Platform-Implementation-Package\verified-archive-import\ledger-district-platform` extraction matches all 16 regular files by SHA-256. No prior extraction was overwritten.
 - Reviewed all ZIP files, including README, production integration, campaigns, engine/server/Texas connector, SQL reference schema, JSON rules, public workspace interfaces, and acceptance tests. Also reviewed the integrated master blueprint, v2 blueprint, implementation blueprint, and sequential implementation plan.
 - Preserve the public Ledger District design, $99 diagnostic and $150 consultation, and existing approved booking and payment workflows. EXPRESS remains request-only. Keep public live checkout disabled until final owner approval.
 - No production database migration, real charge, booking, paid advertising, external spend, outbound campaign, or confidential-client-data access was performed.
@@ -22,7 +22,7 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 
 - Existing Stripe checkout, signed webhook, reconciliation/idempotency, booking flow, and mail integration remain in place. Local rules preserve $99 and $150; EXPRESS does not create checkout.
 - Local acceptance covers signed event verification, payment precedence, retries, and Central Time consultation availability (Mon–Thu 9–12 and 1–4; Fri 9–12 and 1–3; Sat 10–12; 60-minute appointments; 15-minute buffer; 2-hour notice; rolling 30 days; DST-safe).
-- Production migration status for \`db/live-checkout.sql\` and \`db/consultation-availability.sql\`, backup/restore, Stripe webhook registration, and actual production email delivery remain unverified.
+- Production migration status for `db/live-checkout.sql` and `db/consultation-availability.sql`, backup/restore, Stripe webhook registration, and actual production email delivery remain unverified.
 - The prior production credential probe was rejected by automatic approval review because its temporary-file credential flow could expose credentials. Do not retry or bypass that control. No production migration is authorized.
 
 ### 2. Marketing & Client Acquisition Engine — Partial
@@ -141,24 +141,25 @@ This tracker records the authorized 21-section Master Final Implementation Direc
 - The home page continues to describe the confidential client portal as in development, consistent with production credentials and activation gates remaining absent.
 - Remaining interface scope is tracked in sections 3–9 and 17: marketplace fulfillment, client evidence, finance modules, portfolio and staff controls, documents, accessibility and full authenticated desktop/mobile acceptance.
 
-### 21. Acceptance testing, commit and deployment — Commit pending; deployment capability unavailable
+### 21. Acceptance testing, commit and deployment — Validated implementation committed; deployment capability unavailable
 
-- ZIP acceptance suite: 7/7 passed. The first run was denied local loopback with \`EACCES 127.0.0.1:18877\`; rerun with explicit local-only loopback permission passed without changing or weakening tests.
+- ZIP acceptance suite: 7/7 passed. The first run was denied local loopback with `EACCES 127.0.0.1:18877`; rerun with explicit local-only loopback permission passed without changing or weakening tests.
 - Application suite: 31/31 passed, including platform rules, tenant isolation, auth/MFA, roles, migrations, booking/payments, scanner, and consultation Central Time/DST policy.
 - Provider fixture suite: 5/5 passed.
-- Lint: passed with zero warnings. Typecheck: passed. Optimized production build: passed; generated all 23 static pages and included \`/api/platform/[action]\`, \`/platform\`, and \`/portal\` routes. \`git diff --check\`: passed.
+- Lint: passed with zero warnings. Typecheck: passed. Optimized production build: passed; generated all 23 static pages and included `/api/platform/[action]`, `/platform`, and `/portal` routes. `git diff --check`: passed.
 - Browser smoke: desktop public homepage and private gate; 390px responsive mobile homepage and expandable menu; default viewport restored afterward.
 - Vercel deployment has not been triggered. The required Vercel MCP tools are not connected/available in this session; the deployment skill requires those tools and does not permit inventing a deployment result. Keep the production URL unset until the Vercel integration is available.
-- Next: stage only this tracker and the implementation files listed in Git status, create a validated implementation commit on this isolated branch, then record its exact SHA here. Deploy separately only when the Vercel capability is available; production database migrations remain gated.
+- Validated implementation commit: `aec0d47` (`Harden-platform-workflows-and-release-gates`) on `ledger-platform-integration`; the worktree is clean after this tracker update. Deployment remains separate and blocked until the Vercel capability is available; production database migrations remain gated.
 
 ## Cross-cutting execution log
 
 - 2026-12-10: verified ZIP CRC and per-member SHA-256, extracted/read all package files in a separate import directory without overwrite.
 - 2026-12-10: reviewed the four approved master blueprints and reconciled all 21 directive sections.
-- 2026-12-10: refreshed the isolated checkout from \`origin/main\`; retained the owner platform snapshot in Git stash and preserved the availability change in history.
+- 2026-12-10: refreshed the isolated checkout from `origin/main`; retained the owner platform snapshot in Git stash and preserved the availability change in history.
 - 2026-12-10: removed only the checkout-local dependency junction after verifying its external target; the target was preserved and an offline lockfile install completed.
 - 2026-12-10: added role-bound staff task completion, recent-MFA outbox review, rule release validation, fail-closed draft scoring, an inquiry-only software marketplace, and regression tests.
 - 2026-12-10: completed package, application, provider-fixture, lint, typecheck, production-build, and desktop/mobile smoke checks.
+- 2026-12-10: committed validated implementation as `aec0d47`; no production migration or deployment was triggered.
 
 ## Owner and external dependencies
 
