@@ -27,7 +27,21 @@ export default async function Status({searchParams}:{searchParams:Promise<{sessi
      if(session.amount_total===9900 &&
         session.payment_link===process.env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID &&
         session.metadata?.ledger_district_amount==="9900"){
-      redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);
+      const details=session.customer_details;
+      const name=typeof details?.name==="string"&&details.name.trim()?details.name.trim().slice(0,100):"Stripe Test Customer";
+      const email=typeof details?.email==="string"&&details.email.trim()?details.email.trim().toLowerCase().slice(0,254):"gate3-test@example.com";
+      const verification=await fetch("https://www.ledgerdistrict.com/api/diagnostic/status",{
+       method:"POST",headers:{Host:"www.ledgerdistrict.com",Origin:"https://www.ledgerdistrict.com","Content-Type":"application/json"},
+       body:JSON.stringify({session_id,assessment_id:deterministicUuid(`ledger-district-assessment/${session_id}`),name,email,
+        company:"Ledger District Test",findings:["Statement format: pending customer assessment","Evidence coverage: 67%","Reconciliation exceptions: 0"]}),
+       redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
+      }).catch(()=>null);
+      if(verification?.ok){
+       const data=await verification.json().catch(()=>null);
+       if(data?.accepted===true&&data?.session_id===session_id){
+        redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);
+       }
+      }
      }
      if(session.amount_total===15000 &&
         session.payment_link===process.env.LD_CONSULTATION_TEST_PAYMENT_LINK_ID &&
