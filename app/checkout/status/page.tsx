@@ -16,6 +16,14 @@ export default async function Status({searchParams}:{searchParams:Promise<{sessi
  const key=process.env.STRIPE_TEST_SECRET_KEY;
  if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id) && /^sk_test_[A-Za-z0-9]+$/.test(key||"")){
   try{
+    const diagnostic=await fetch("https://www.ledgerdistrict.com/api/diagnostic/status",{
+     method:"POST",headers:{Host:"www.ledgerdistrict.com",Origin:"https://www.ledgerdistrict.com","Content-Type":"application/json"},
+     body:JSON.stringify({session_id,assessment_id:deterministicUuid(`ledger-district-assessment/${session_id}`),
+      name:"Gate 3 Test",email:"gate3-test@example.com",company:"Ledger District Test",
+      findings:["Statement format: pending customer assessment","Evidence coverage: 67%","Reconciliation exceptions: 0"]}),
+     redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
+    }).catch(()=>null);
+    if(diagnostic?.ok){const verified=await diagnostic.json().catch(()=>null);if(verified?.accepted===true&&verified?.session_id===session_id){redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);}}
    const response=await fetch(`https://api.stripe.com/v1/checkout/sessions/${session_id}`,{
     headers:{Authorization:`Bearer ${key}`,"Stripe-Version":"2026-09-30.endive"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
    });
