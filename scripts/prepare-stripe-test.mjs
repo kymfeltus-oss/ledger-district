@@ -68,12 +68,12 @@ async function prepare(name, amount) {
       'metadata[ledger_district_amount]': String(amount),
       allow_promotion_codes: 'false',
       'after_completion[type]': 'redirect',
-      'after_completion[redirect][url]': 'https://www.ledgerdistrict.com/checkout/status',
+      'after_completion[redirect][url]': 'https://www.ledgerdistrict.com/checkout/status?session_id={CHECKOUT_SESSION_ID}',
     });
   }
   link = await stripe(`payment_links/${link.id}`, {
     'after_completion[type]': 'redirect',
-    'after_completion[redirect][url]': 'https://www.ledgerdistrict.com/checkout/status',
+    'after_completion[redirect][url]': 'https://www.ledgerdistrict.com/checkout/status?session_id={CHECKOUT_SESSION_ID}',
   });
   return { productId: product.id, priceId: price.id, paymentLinkId: link.id, paymentLinkUrl: link.url };
 }
