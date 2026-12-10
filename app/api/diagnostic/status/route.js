@@ -79,10 +79,6 @@ export async function POST(request) {
   }
 
   const receiptId = deterministicUuid(`ledger-district-diagnostic/${input.session_id}`);
-  const allowedFinding = /^(Statement format:|Periods:|Evidence coverage:|Reconciliation exceptions:|Fiscal year:|Accounting basis:)/;
-  const findings = Array.isArray(input.findings)
-    ? input.findings.slice(0, 12).filter(v => typeof v === 'string' && allowedFinding.test(v)).map(v => v.slice(0, 250))
-    : [];
   const ip = (request.headers.get('x-vercel-forwarded-for') || 'unknown').split(',')[0].trim();
   const ipToken = createHash('sha256').update(ip).digest('hex');
   try {

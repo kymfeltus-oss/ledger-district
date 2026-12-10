@@ -81,9 +81,9 @@
   function render() {
     if (!S) return;
     document.querySelector('.overlay')?.remove();
-    const pages = role() === 'owner' ? ['Overview', 'Work queue', 'Team & clients', 'Marketing', 'Registration', 'Engagement', 'Compliance360', 'Texas Comptroller', 'Close Control', 'Audit']
-      : role() === 'client' ? ['Overview', 'Registration', 'Services & Access', 'Compliance360', 'Texas Comptroller', 'Close Control']
-        : ['Overview', 'Work queue', 'Engagement', 'Compliance360', 'Texas Comptroller', 'Close Control'];
+    const pages = role() === 'owner' ? ['Overview', 'Marketplace', 'Work queue', 'Team & clients', 'Marketing', 'Registration', 'Engagement', 'Compliance360', 'Texas Comptroller', 'Close Control', 'Audit']
+      : role() === 'client' ? ['Overview', 'Marketplace', 'Registration', 'Services & Access', 'Compliance360', 'Texas Comptroller', 'Close Control']
+        : ['Overview', 'Marketplace', 'Work queue', 'Engagement', 'Compliance360', 'Texas Comptroller', 'Close Control'];
     if (!pages.includes(page)) page = 'Overview';
     $('identity').innerHTML = `<span>${esc(S.actor.name)} · ${esc(pretty(role()))}</span>${button('Sign out', 'logout', 'class="secondary"')}`;
     nav.hidden = false;
@@ -104,6 +104,7 @@
       html += card('Open tasks', table(['Due', 'Engagement', 'Task', 'Role', 'Action'], S.tasks.filter((t) => role() === 'owner' || t.role === role() || t.role === 'reviewer').map((t) => [pill(t.due < new Date().toISOString().slice(0, 10) ? 'red' : 'open') + ' ' + esc(t.due), esc(S.engagements.find((x) => x.id === t.engagement_id)?.name || '—'), esc(t.title), esc(pretty(t.role)), button('Mark done', 'task:' + t.id, 'class="secondary"')])));
     } else if (page === 'Team & clients') html = title('Team & clients', 'Client organizations, named staff and client members, and invitations.') + html + team();
     else if (page === 'Marketing') html = title('Marketing & pipeline', 'Prepare targeted campaigns; record actual outreach and conversions. No messages are sent automatically and no advertising is purchased.') + html + marketing();
+    else if (page === 'Marketplace') html = title('À la carte marketplace', 'Request a service scope or register interest in a software module. Requests do not create purchases, authorize access, or trigger a payment.') + html + marketplace(e);
     else if (page === 'Audit') html = title('Activity history', 'Hash-chained, append-only record of every sign-in and change.') + html + card('Last 100 events', table(['Time', 'Actor', 'Action', 'Target', 'Hash'], S.events.map((x) => [esc(x.at.slice(0, 19)), esc(S.members.find((m) => m.id === x.actor)?.name || x.actor || 'system'), esc(x.type), esc(x.target), `<code>${esc(x.hash.slice(0, 16))}…</code>`])));
     else {
       html = title(page, 'Engagement-specific financial operations.') + html + context();
@@ -135,6 +136,13 @@
     html += card('Add lead', form('lead.add', input('company', 'Company', 'text', '', 'maxlength="160"') + input('email', 'Work email', 'email') + input('source', 'Acquisition source', 'text', '', 'maxlength="160"') + select('permission', 'Outreach permission', ['not_reviewed', 'consent_recorded', 'business_outreach_reviewed']) + `<label>Campaign<select name="campaignId"><option value="">—</option>${opts(S.campaigns.map((c) => [c.id, c.name]))}</select></label>`, 'Record lead'));
     html += card('Pipeline', table(['Company', 'Email', 'Source', 'Stage', 'Action'], S.leads.map((l) => [esc(l.company), esc(l.email), esc(l.source), pill(l.stage), l.stage === 'suppressed' ? 'Suppressed' : form('lead.stage', hidden('id', l.id) + select('stage', 'Stage', ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'], l.stage), 'Update') + button('Suppress', 'suppress:' + l.id, 'class="secondary"')])) + button('Export pipeline CSV', 'export'));
     return html;
+  }
+
+  function marketplace(e) {
+    const modules = S.catalog.softwareModules || [];
+    const cards = modules.map((m) => `<article class="card"><div class="row"><h3>${esc(m.name)}</h3>${pill(m.status)}</div><p class="small">${esc(m.category)}</p><p>${esc(m.description)}</p>${role() === 'client' && e?.status === 'active' ? button('Request availability', 'product:' + m.id, 'class="secondary"') : ''}</article>`).join('');
+    const services = S.catalog.services.map((x) => `<li>${esc(x)}</li>`).join('');
+    return card('Professional services', `<p>Services are scoped individually under a signed engagement. Existing website pricing remains authoritative.</p><ul>${services}</ul>`) + card('Software modules', cards || '<p>No modules listed.</p>') + note('Software shown here is not for purchase. A request is recorded for owner review only; it does not create an order, charge, subscription, provider connection, or financial-data authorization.');
   }
 
   function registration(e) {
@@ -177,7 +185,7 @@
 
   function access(e) {
     if (!e.profile) return note('Submit your registration first.');
-    return card('My services', e.profile.services.map((s) => `<p>${esc(s)}</p>`).join('') + form('request.add', select('service', 'Request additional service', S.catalog.services), 'Request service') + table(['Request', 'Status'], e.requests.map((r) => [esc(r.service), pill(r.state)])))
+    return card('My services', e.profile.services.map((s) => `<p>${esc(s)}</p>`).join('') + form('request.add', select('service', 'Request additional service', S.catalog.services), 'Request service') + table(['Request', 'Type', 'Status'], e.requests.map((r) => [esc(r.name || r.service), esc(r.type === 'software_inquiry' ? 'Software availability' : 'Professional service'), pill(r.state)])))
       + card('Financial access manager', form('grant.add', select('source', 'Source', e.profile.sourceChoices) + select('category', 'Data category', ['GL', 'Bank', 'Billing', 'Payroll summary', 'Fixed assets', 'Contracts', 'Tax summary']) + input('purpose', 'Purpose of access'), 'Record read-only permission') + table(['Source', 'Category', 'Permission', 'Status', 'Action'], e.grants.map((g) => [esc(g.source), esc(g.category), 'Read only', pill(g.revokedAt ? 'revoked' : g.connectionState), g.revokedAt ? '—' : button('Revoke', 'revoke:' + g.id, 'class="secondary"')])) + note('This records your authorization. A provider connection is made only after you approve it in that provider; you can revoke here at any time.'))
       + card('Change orders', table(['Scope', 'Status', 'Decision'], e.changeOrders.map((c) => [esc(c.scope), pill(c.state), c.state === 'proposed' && role() === 'client' ? button('Accept scope', 'change:' + c.id + ':accepted') + ' ' + button('Decline', 'change:' + c.id + ':declined', 'class="secondary"') : '—'])));
   }
@@ -267,6 +275,7 @@
       if (c === 'wizard.back') { step = Math.max(0, step - 1); render(); return; }
       if (c === 'export') { downloadCSV(); return; }
       if (c === 'copy-invite') { await navigator.clipboard.writeText(lastInvite.url); toast('Invitation link copied.'); return; }
+      if (c.startsWith('product:')) { await act('marketplace.request', { productId: c.slice(8) }); return; }
       if (c.startsWith('copy:')) { const x = S.campaigns.find((ca) => ca.id === c.slice(5)); await navigator.clipboard.writeText(x.copy + '\n' + x.link); toast('Copied campaign draft.'); return; }
       b.disabled = true;
       if (c === 'activate') await act('engagement.activate');

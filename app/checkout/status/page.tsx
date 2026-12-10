@@ -5,7 +5,6 @@ import {productionPool,writeInquiry} from "../../api/website-inquiry/db.mjs";
 import {POST as verifyDiagnosticPayment} from "../../api/diagnostic/status/route.js";
 import LiveReceipt from "./live-receipt.jsx";
 export const metadata:Metadata={title:"Payment status | Ledger District",robots:{index:false,follow:false},referrer:"no-referrer"};
-// eslint-disable-next-line @next/next/no-html-link-for-pages -- Full document navigation required by website controller.
 function deterministicUuid(value:string){
  const bytes=createHash("sha256").update(value).digest().subarray(0,16);
  bytes[6]=(bytes[6]&0x0f)|0x40;bytes[8]=(bytes[8]&0x3f)|0x80;

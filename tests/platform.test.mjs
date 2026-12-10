@@ -3,19 +3,53 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { base32, hashPassword, open, seal, token, tokenHash, totpAt, verifyPassword, verifyTotp } from '../lib/platform/auth.mjs';
-import { campaignLink, createEngine, tier } from '../lib/platform/engine.mjs';
+import { campaignLink, createEngine, rulesApproved, tier } from '../lib/platform/engine.mjs';
+import { evaluateRule, validateRulesRelease } from '../lib/platform/rule-validation.mjs';
 import { handlePlatform } from '../lib/platform/http.mjs';
 import { draftRules } from '../lib/platform/rules.mjs';
 import { texasLookup } from '../lib/platform/texas.mjs';
 
 const engine = createEngine();
-const approvedEngine = createEngine({ ...draftRules, status: 'approved', approved_by: 'Fixture CPA (test only)', effective_from: '2026-01-01' });
+function approvedRuleFixture() {
+  const rules = structuredClone(draftRules);
+  rules.version = '1.0.0'; rules.status = 'approved'; rules.approved_by = 'Fixture CPA (test only)'; rules.effective_from = '2026-01-01';
+  rules.classification.catalog_status = 'validated';
+  rules.classification.exact_mappings = { '541330': { route: 'A2' }, '119999': { route: 'A2' } };
+  rules.classification.official_catalog = { vintage: 2022, source_url: 'https://www.census.gov/naics/', record_count: 2, sha256: 'a'.repeat(64),
+    validated_at: '2026-01-01T00:00:00.000Z', validated_by: 'Fixture reviewer', sector_groups: ['11', '21', '22', '23', '31-33', '42', '44-45', '48-49', '51', '52', '53', '54', '55', '56', '61', '62', '71', '72', '81', '92'] };
+  const checkKeys = new Set([...rules.diagnostics.base_check_keys, ...rules.classification.archetypes.flatMap((x) => x.stress_check_keys),
+    ...rules.goal_tracks.flatMap((x) => x.priority_check_keys), ...rules.flags.flatMap((x) => x.candidate_controls)]);
+  rules.approved_rules = [...checkKeys].map((check_id, index) => ({ id: `fixture_rule_${index}`, check_id, version: 1,
+    authority: { type: 'fixture', reference: `Synthetic acceptance test authority for ${check_id}` }, effective_from: '2026-01-01',
+    applicability: { eq: ['scope.applicable', true] }, predicate: { eq: ['evidence.fixture_value', 0] }, evidence_requirements: ['synthetic_fixture'],
+    result_map: { true: 'green', false: 'yellow', missing: 'unknown' }, base_weight: 1, blocking_policy: 'professional_review', task_templates: [`review_${check_id}`],
+    tests: [
+      { facts: { scope: { applicable: true }, evidence: { fixture_value: 0 } }, expected: 'green' },
+      { facts: { scope: { applicable: true }, evidence: { fixture_value: 1 } }, expected: 'yellow' },
+      { facts: { scope: { applicable: true } }, expected: 'unknown' },
+    ], approval: { approved_by: 'Fixture CPA (test only)', approved_at: '2026-01-01T00:00:00.000Z' } }));
+  return rules;
+}
+const approvedEngine = createEngine(approvedRuleFixture());
 const ORIGIN = 'https://www.ledgerdistrict.com';
 const env = { LD_PLATFORM_ENABLED: 'true', LD_PLATFORM_DATA_KEY: 'ab'.repeat(32), LD_PROD_DB_HOST: 'fixture.neon.tech', LD_PLATFORM_DB_PASSWORD: 'fixture-platform-password-24' };
 const profileInput = (over = {}) => ({ naics: '541330', model: 'A2', micro: 'architecture_engineering', revenue: 5000000, yearEnd: '06-30', entityType: 'LLC',
   basis: 'US_GAAP', goal: 'ma_exit', flags: Object.fromEntries(engine.flags.map((f) => [f.id, 'no'])), services: ['Monthly Accounting'], sources: ['Oracle NetSuite'], ...over });
 
 // ---------- package engine and Texas tests (ported) ----------
+test('rule releases fail closed on draft metadata, incomplete catalogs and untested logic', () => {
+  assert.equal(rulesApproved(draftRules), false);
+  const metadataOnly = { ...draftRules, status: 'approved', approved_by: 'Fixture approver', effective_from: '2026-01-01' };
+  assert.equal(rulesApproved(metadataOnly), false, 'approval metadata alone cannot enable draft rules');
+  const valid = approvedRuleFixture();
+  assert.equal(validateRulesRelease(valid).valid, true, JSON.stringify(validateRulesRelease(valid).problems));
+  assert.equal(evaluateRule(valid.approved_rules[0], { scope: { applicable: true }, evidence: { fixture_value: 1 } }).result, 'yellow');
+  assert.equal(evaluateRule(valid.approved_rules[0], { scope: { applicable: true } }).result, 'unknown');
+  valid.approved_rules[0].predicate = { eval: 'true' };
+  assert.equal(validateRulesRelease(valid).valid, false, 'arbitrary operators cannot execute');
+  assert.equal(createEngine(metadataOnly).approved, false);
+});
+
 test('commercial tiers and boundaries', () => {
   assert.equal(tier(4999999.99), 'T1'); assert.equal(tier(5e6), 'T2'); assert.equal(tier(32e6), 'T2'); assert.equal(tier(32000000.01), 'T3');
   assert.throws(() => tier(-1));
@@ -198,8 +232,13 @@ test('tenant isolation, role enforcement and the complete client-to-close workfl
   const saved = await act(clientA.jar, { op: 'profile.save', id: engA.id, profile: profileInput() });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
   assert.equal(saved.body.diagnostic.preliminary, true); assert.equal(saved.body.diagnostic.score, null, 'draft rules: no client score');
+  assert.ok(stateA.catalog.softwareModules.some((m) => m.id === 'compliance360'));
+  assert.ok(stateA.catalog.softwareModules.every((m) => !Object.hasOwn(m, 'price') && !Object.hasOwn(m, 'priceCents')), 'unapproved software has no checkout price');
   let ownerState = (await call('state', { jar: ownerJar, method: 'GET' })).body;
   assert.ok(ownerState.tasks.some((x) => x.key === 'intake:review' && x.role === 'owner'));
+  const ownerEngagement = ownerState.engagements.find((e) => e.id === engA.id);
+  assert.equal(ownerEngagement.diagnostic.preliminary, true); assert.equal(ownerEngagement.diagnostic.score, null, 'staff also sees draft scoring as provisional');
+  assert.equal(ownerEngagement.handoff.header.score, null, 'draft handoff does not expose a readiness score');
   assert.ok(ownerState.outbox.some((x) => x.kind === 'registration'));
 
   // Owner records signed scope and legal gates, then activates.
@@ -215,6 +254,10 @@ test('tenant isolation, role enforcement and the complete client-to-close workfl
   ownerState = (await call('state', { jar: ownerJar, method: 'GET' })).body;
   assert.ok(!ownerState.tasks.some((x) => x.key === 'intake:review'), 'intake task closes on activation');
   assert.ok(ownerState.tasks.some((x) => x.key === 'finding:entity_separation' && x.role === 'reviewer'), 'unknown critical checks routed to reviewer');
+  const moduleInquiry = await act(clientA.jar, { op: 'marketplace.request', id: engA.id, productId: 'financial_intelligence' });
+  assert.equal(moduleInquiry.status, 200); assert.equal(moduleInquiry.body.requests.at(-1).type, 'software_inquiry');
+  assert.equal(moduleInquiry.body.requests.at(-1).state, 'requested', 'request is not a purchase');
+  assert.equal((await act(clientA.jar, { op: 'marketplace.request', id: engA.id, productId: 'financial_intelligence' })).status, 409, 'duplicate request is idempotently refused');
 
   // Role enforcement for professionals.
   assert.equal((await act(preparer.jar, { op: 'finding.record', id: engA.id, key: checks[0], result: 'green', evidence: 'x' })).status, 403);
@@ -289,6 +332,34 @@ test('tenant isolation, role enforcement and the complete client-to-close workfl
   assert.equal((await call('state', { jar: clientB.jar, method: 'GET' })).body.engagements.length, 1);
 });
 
+test('staff task completion follows assigned task role and owner outbox review requires fresh MFA', async (t) => {
+  const { owner, call, act, activate, ownerJar } = await platform(t);
+  const tenant = (await act(ownerJar, { op: 'tenant.create', name: 'Task Role Fixture' })).body;
+  const engagement = (await act(ownerJar, { op: 'engagement.create', name: 'Task Role Control', tenantId: tenant.id })).body;
+  async function staff(email, name, role) {
+    const invited = await act(ownerJar, { op: 'member.invite', email, name, role });
+    assert.equal(invited.status, 200);
+    await act(ownerJar, { op: 'assignment.set', id: engagement.id, memberId: invited.body.id });
+    return { id: invited.body.id, jar: await activate(invited.body.inviteUrl) };
+  }
+  const preparer = await staff('task.preparer@example.test', 'Pat Preparer', 'preparer');
+  const reviewer = await staff('task.reviewer@example.test', 'Rae Reviewer', 'reviewer');
+  const taskId = (await owner(`INSERT INTO ledger_district.platform_tasks (engagement_id, tenant_id, key, title, role, due, state)
+    VALUES ($1, $2, 'review-only', 'Reviewer task', 'reviewer', current_date, 'open') RETURNING id`, [engagement.id, tenant.id])).rows[0].id;
+  assert.equal((await act(preparer.jar, { op: 'task.complete', taskId })).status, 404, 'an assigned preparer cannot complete a reviewer task');
+  assert.equal((await act(reviewer.jar, { op: 'task.complete', taskId })).status, 200, 'the assigned reviewer can complete the reviewer task');
+
+  const outboxId = (await owner(`INSERT INTO ledger_district.platform_outbox (kind, subject, body, dedupe_key)
+    VALUES ('registration', 'Fixture', 'Internal review', 'outbox-mfa-fixture') RETURNING id`)).rows[0].id;
+  await owner(`UPDATE ledger_district.platform_sessions SET mfa_at = now() - interval '20 minutes'
+    WHERE member_id = (SELECT id FROM ledger_district.platform_members WHERE email = 'owner@example.test')`);
+  assert.equal((await act(ownerJar, { op: 'outbox.review', outboxId })).status, 428, 'outbox review requires a recent MFA check');
+  await owner("UPDATE ledger_district.platform_members SET mfa_last_step = 0 WHERE email = 'owner@example.test'");
+  const code = totpAt(ownerJar.secret, Math.floor(Date.now() / 30_000) + 1);
+  assert.equal((await call('reverify', { jar: ownerJar, body: { code } })).status, 200);
+  assert.equal((await act(ownerJar, { op: 'outbox.review', outboxId })).status, 200);
+});
+
 test('marketing pipeline: campaigns, permission gate, suppression and owner-only access', async (t) => {
   const { act, call, activate, ownerJar } = await platform(t);
   const c = await act(ownerJar, { op: 'campaign.create', name: 'ERP Q1', kind: 'integration', source: 'linkedin' });
@@ -318,9 +389,11 @@ test('platform migration rolls back cleanly and re-applies', async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   const sql = (f) => readFile(new URL(f, import.meta.url), 'utf8');
+  await db.exec('CREATE ROLE ld_platform_web NOLOGIN'); // simulate an operator-managed role that predates this migration
   for (const f of ['./fixtures/checkout-base.sql', '../db/live-checkout.sql', '../db/consultation-availability.sql', '../db/platform.sql', '../db/rollback/platform.down.sql']) await db.exec(await sql(f));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE 'platform\_%'")).rows[0].n, 0);
   assert.equal((await db.query("SELECT to_regclass('ledger_district.platform_members') AS t")).rows[0].t, null);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname = 'ld_platform_web'")).rows[0].n, 1, 'rollback leaves operator-managed role intact');
   assert.ok((await db.query("SELECT to_regclass('ledger_district.leads') AS t")).rows[0].t, 'CRM untouched');
   await db.exec(await sql('../db/platform.sql'));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE 'platform\_%'")).rows[0].n, 30);

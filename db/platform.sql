@@ -475,8 +475,8 @@ CREATE POLICY assignment_owner_write ON ledger_district.platform_assignments FOR
 CREATE POLICY task_read ON ledger_district.platform_tasks FOR SELECT
   USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id)));
 CREATE POLICY task_update ON ledger_district.platform_tasks FOR UPDATE
-  USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id)))
-  WITH CHECK (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id)));
+  USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id) AND role = ledger_district.platform_actor_role()))
+  WITH CHECK (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id) AND role = ledger_district.platform_actor_role()));
 
 CREATE POLICY campaign_owner ON ledger_district.platform_campaigns FOR ALL USING (ledger_district.platform_is_owner()) WITH CHECK (ledger_district.platform_is_owner());
 CREATE POLICY prospect_owner ON ledger_district.platform_prospects FOR ALL USING (ledger_district.platform_is_owner()) WITH CHECK (ledger_district.platform_is_owner());
