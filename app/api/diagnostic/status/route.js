@@ -69,7 +69,7 @@ export async function POST(request) {
   }
   let session;
   try {
-    const result = await fetch(`https://api.stripe.com/v1/checkout/sessions/${input.session_id}?expand[]=payment_intent&expand[]=line_items`, {
+    const result = await fetch(`https://api.stripe.com/v1/checkout/sessions/${input.session_id}?expand[]=payment_intent`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${config.key}`, 'Stripe-Version': '2026-09-30.endive' },
       redirect: 'error',
@@ -85,12 +85,8 @@ export async function POST(request) {
       session.livemode !== config.live || session.mode !== 'payment' ||
       session.status !== 'complete' || session.payment_status !== 'paid' ||
       session.amount_total !== 9900 || session.currency !== 'usd' ||
-      session.line_items?.has_more !== false ||
-      session.line_items?.data?.length !== 1 ||
-      session.line_items?.data?.[0]?.quantity !== 1 ||
-      session.line_items?.data?.[0]?.price?.type !== 'one_time' ||
-      session.line_items?.data?.[0]?.price?.currency !== 'usd' ||
-      session.line_items?.data?.[0]?.price?.unit_amount !== 9900 ||
+      session.metadata?.ledger_district_amount !== '9900' ||
+      !['ledger_district_financial_diagnostic','ledger-district-financial-diagnostic','financial_diagnostic'].includes(session.metadata?.ledger_district_service) ||
       (config.paymentLinkId && session.payment_link !== config.paymentLinkId)) {
     return reply({ accepted: false, error: 'Payment is not verified.' }, 402);
   }

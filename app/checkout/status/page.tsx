@@ -16,19 +16,22 @@ export default async function Status({searchParams}:{searchParams:Promise<{sessi
  const key=process.env.STRIPE_TEST_SECRET_KEY;
  if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id) && /^sk_test_[A-Za-z0-9]+$/.test(key||"")){
   try{
-   const response=await fetch(`https://api.stripe.com/v1/checkout/sessions/${session_id}?expand[]=line_items`,{
+   const response=await fetch(`https://api.stripe.com/v1/checkout/sessions/${session_id}`,{
     headers:{Authorization:`Bearer ${key}`,"Stripe-Version":"2026-09-30.endive"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
    });
    if(response.ok){
     const session=await response.json();
-    const line=session.line_items?.data?.[0];
     if(session.id===session_id && session.livemode===false && session.mode==="payment" &&
        session.status==="complete" && session.payment_status==="paid" &&
-       session.currency==="usd" && line?.quantity===1 && line?.price?.type==="one_time"){
-     if(session.amount_total===9900 && line.price.unit_amount===9900){
+       session.currency==="usd"){
+     if(session.amount_total===9900 &&
+        session.payment_link===process.env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID &&
+        session.metadata?.ledger_district_amount==="9900"){
       redirect(`/readiness-check.html?session_id=${encodeURIComponent(session_id)}`);
      }
-     if(session.amount_total===15000 && line.price.unit_amount===15000){
+     if(session.amount_total===15000 &&
+        session.payment_link===process.env.LD_CONSULTATION_TEST_PAYMENT_LINK_ID &&
+        session.metadata?.ledger_district_amount==="15000"){
       const details=session.customer_details;
       const name=typeof details?.name==="string"&&details.name.trim()?details.name.trim().slice(0,100):"Stripe Test Customer";
       const email=typeof details?.email==="string"&&details.email.trim()?details.email.trim().toLowerCase().slice(0,254):"";
