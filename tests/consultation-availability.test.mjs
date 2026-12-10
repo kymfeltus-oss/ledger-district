@@ -130,3 +130,17 @@ test('reservation expiry and payment confirmation never double-book', async (t) 
   assert.equal((await one("SELECT count(*)::int AS n FROM ledger_district.history WHERE kind = 'stripe_payment_verified'")).n, 2, 'CRM history for both payments');
   assert.ok(!(await offered()).some((s) => s.id === slot.id));
 });
+
+test('migration rolls back to the original checkout rules and re-applies cleanly', async (t) => {
+  const { db, one, offered } = await database(t);
+  const sql = (file) => readFile(new URL(file, import.meta.url), 'utf8');
+  const soon = randomUUID();
+  await db.query("INSERT INTO ledger_district.consultation_slots VALUES ($1, now() + interval '50 minutes', now() + interval '110 minutes', 'available')", [soon]);
+  assert.ok(!(await offered()).some((s) => s.id === soon), 'policy: 50 minutes is inside the 2-hour notice');
+  await db.exec(await sql('../db/rollback/consultation-availability.down.sql'));
+  assert.equal((await one("SELECT to_regclass('ledger_district.consultation_weekly_windows') AS t")).t, null);
+  assert.ok((await offered()).some((s) => s.id === soon), 'original 45-minute notice restored');
+  await db.exec(await sql('../db/consultation-availability.sql'));
+  assert.ok(!(await offered()).some((s) => s.id === soon), 'policy re-applied');
+  await db.exec(await sql('../db/checks/payment-readiness.sql'));
+});
