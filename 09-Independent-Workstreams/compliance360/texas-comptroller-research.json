@@ -1,0 +1,23 @@
+{
+  "status": "approved_architectural_research_item",
+  "scope": "Future Government & Regulatory Integration Engine within Compliance360",
+  "module_implementation_status": "not_started",
+  "gate_3_status": "unaffected",
+  "integration": {
+    "authority": "Texas Comptroller of Public Accounts",
+    "public_api_research": "https://comptroller.texas.gov/about/open-data.php",
+    "accepted_principles": [
+      "Rules-first processing",
+      "Read-only public data ingestion",
+      "Source provenance and retrieval timestamp",
+      "No automated filing or legal determination",
+      "Existing privacy and no-confidential-upload boundaries"
+    ]
+  },
+  "future_considerations": [
+    "Verify exact public API product, authentication and terms before implementation",
+    "Model jurisdiction, effective-date and data-version fields",
+    "Bind outputs to evidence records and deterministic rule versions",
+    "No implementation, activation or public integration during Gate 3"
+  ]
+}

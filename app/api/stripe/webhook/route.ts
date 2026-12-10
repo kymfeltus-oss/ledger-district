@@ -6,7 +6,7 @@ import { parseStripeEvent, paymentTransition } from "@/lib/stripe-event";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") return Response.json({ error: "Online processing is not enabled. Contact Ledger District directly." }, { status: 503 });
+  if (process.env.VERCEL_ENV === "production") return Response.json({ error: "Live webhook activation is not enabled for this route." }, { status: 503 });
   if (!stripeReconciliationConfigured()) return new Response(null, { status: 503 });
   let raw: Buffer;
   try { raw = await readBody(request, 262144); }

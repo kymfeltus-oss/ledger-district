@@ -1,3 +1,4 @@
+import { consultationAvailability } from "@/lib/consultation-scheduling";
 export const dynamic="force-dynamic";
 function diagnosticUrl(env: NodeJS.ProcessEnv) {
   const liveEnabled = env.VERCEL === "1" && env.VERCEL_ENV === "production" &&
@@ -12,7 +13,7 @@ function diagnosticUrl(env: NodeJS.ProcessEnv) {
           /^\/[A-Za-z0-9]+$/.test(url.pathname) && !url.username && !url.password && !url.search && !url.hash) return url.href;
     } catch {}
   }
-  if (env.VERCEL === "1" || env.VERCEL_ENV === "production") return null;
+  if (env.VERCEL_ENV === "production") return null;
   const testKey = /^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY ?? "");
   if (!testKey) return null;
   const value = env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL ?? "";
@@ -25,5 +26,6 @@ function diagnosticUrl(env: NodeJS.ProcessEnv) {
 }
 export async function GET(){
   const url = diagnosticUrl(process.env);
-  return Response.json({express:[],slots:[],diagnosticUrl:url},{headers:{"Cache-Control":"no-store"}});
+  const slots = process.env.VERCEL_ENV !== "production" ? await consultationAvailability() : null;
+  return Response.json({express:[],slots:slots ?? [],diagnosticUrl:url},{headers:{"Cache-Control":"no-store"}});
 }

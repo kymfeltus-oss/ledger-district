@@ -52,3 +52,19 @@ test('purges the working textarea value', () => {
   assert.deepEqual(purgeWorkingData(target), { state: null, text: '' });
   assert.equal(target.value, '');
 });
+
+test('redacted findings contain no statement values or proprietary dollar amounts', () => {
+  const report = parseStatement([
+    'Revenue,123456789',
+    'Cost of Revenue,987654',
+    'Operating Expenses,76543',
+    'Net Income,122303192',
+  ].join('\n'));
+  const findings = redactedFindings(report, { year: 'Calendar Year (Ends Dec 31)', basis: 'Accrual Basis (GAAP)' });
+  assert.equal(JSON.stringify(findings).includes('123456789'), false);
+  assert.equal(JSON.stringify(findings).includes('987654'), false);
+  assert.equal(JSON.stringify(findings).includes('76543'), false);
+  assert.equal(JSON.stringify(findings).includes('122303192'), false);
+  assert.equal(JSON.stringify(findings).includes('Statement format:'), true);
+  assert.equal(JSON.stringify(findings).includes('Evidence coverage:'), true);
+});
