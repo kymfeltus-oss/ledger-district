@@ -10,7 +10,7 @@ import { readLiveReceipt, receiveLiveStripeWebhook, startLiveCheckout } from '..
 const env = {
   VERCEL: '1', VERCEL_ENV: 'production', LD_LIVE_PAYMENTS_ENABLED: 'true', LD_TEST_CHECKOUTS_ENABLED: 'false',
   STRIPE_LIVE_SECRET_KEY: 'rk_' + 'live_checkoutfixture',
-  STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_checkoutfixture',
+  STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_checkoutfixture\r\n',
   LD_PROD_DB_HOST: 'fixture.neon.tech', LD_PROD_WEB_PASSWORD: 'checkout-fixture-password',
   LD_INQUIRY_RATE_SECRET: 'a'.repeat(64), RESEND_API_KEY: 'fixture',
   LD_READINESS_FROM_EMAIL: 'billing@example.invalid',
@@ -34,7 +34,7 @@ function item(service, slot = null) {
   return { service, slot, attempt: randomUUID(), name: 'Checkout Fixture', email: fixtureEmail, privacy: true };
 }
 
-function webhook(session, type = 'checkout.session.completed', id = 'evt_' + randomUUID().replaceAll('-', ''), key = env.STRIPE_LIVE_WEBHOOK_SECRET) {
+function webhook(session, type = 'checkout.session.completed', id = 'evt_' + randomUUID().replaceAll('-', ''), key = env.STRIPE_LIVE_WEBHOOK_SECRET.trim()) {
   const raw = JSON.stringify({ id, type, livemode: true, data: { object: session } });
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = createHmac('sha256', key).update(timestamp + '.' + raw).digest('hex');
