@@ -347,6 +347,10 @@ test('staff task completion follows assigned task role and owner outbox review r
   const taskId = (await owner(`INSERT INTO ledger_district.platform_tasks (engagement_id, tenant_id, key, title, role, due, state)
     VALUES ($1, $2, 'review-only', 'Reviewer task', 'reviewer', current_date, 'open') RETURNING id`, [engagement.id, tenant.id])).rows[0].id;
   assert.equal((await act(preparer.jar, { op: 'task.complete', taskId })).status, 404, 'an assigned preparer cannot complete a reviewer task');
+  const preparerState = await call('state', { jar: preparer.jar, method: 'GET' });
+  const reviewerState = await call('state', { jar: reviewer.jar, method: 'GET' });
+  assert.ok(!preparerState.body.tasks.some((task) => task.id === taskId), 'preparers cannot read reviewer-only tasks');
+  assert.ok(reviewerState.body.tasks.some((task) => task.id === taskId), 'assigned reviewers can read reviewer tasks');
   assert.equal((await act(reviewer.jar, { op: 'task.complete', taskId })).status, 200, 'the assigned reviewer can complete the reviewer task');
 
   const outboxId = (await owner(`INSERT INTO ledger_district.platform_outbox (kind, subject, body, dedupe_key)
@@ -358,6 +362,8 @@ test('staff task completion follows assigned task role and owner outbox review r
   const code = totpAt(ownerJar.secret, Math.floor(Date.now() / 30_000) + 1);
   assert.equal((await call('reverify', { jar: ownerJar, body: { code } })).status, 200);
   assert.equal((await act(ownerJar, { op: 'outbox.review', outboxId })).status, 200);
+  const reviewed = await call('state', { jar: ownerJar, method: 'GET' });
+  assert.ok(reviewed.body.events.some((event) => event.type === 'outbox.review' && event.target === outboxId), 'outbox review is audit logged');
 });
 
 test('marketing pipeline: campaigns, permission gate, suppression and owner-only access', async (t) => {

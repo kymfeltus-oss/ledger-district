@@ -473,7 +473,7 @@ CREATE POLICY assignment_owner_write ON ledger_district.platform_assignments FOR
   USING (ledger_district.platform_is_owner()) WITH CHECK (ledger_district.platform_is_owner());
 
 CREATE POLICY task_read ON ledger_district.platform_tasks FOR SELECT
-  USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id)));
+  USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id) AND role = ledger_district.platform_actor_role()));
 CREATE POLICY task_update ON ledger_district.platform_tasks FOR UPDATE
   USING (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id) AND role = ledger_district.platform_actor_role()))
   WITH CHECK (ledger_district.platform_is_owner() OR (ledger_district.platform_is_staff() AND ledger_district.platform_assigned(engagement_id) AND role = ledger_district.platform_actor_role()));
