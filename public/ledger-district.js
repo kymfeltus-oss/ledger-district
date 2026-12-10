@@ -2,6 +2,16 @@
 const $=id=>document.getElementById(id);
 const names={cleanup:'QuickBooks cleanup',catchup:'Catch-up bookkeeping',monthly:'Monthly bookkeeping',yearend:'Year-end preparation',setup:'QuickBooks setup',reporting:'Financial reporting',controller:'Fractional Controller',cfo:'Fractional CFO',automation:'Financial automation',integration:'Systems integration',implementation:'Systems implementation',paid:'Professional consultation ($150 / hour)',general:'General service inquiry',health:'QuickBooks Health Check',cash:'Cash Flow Diagnostic',financialhealth:'Business Financial Health Review',assessment:'Financial Systems Assessment',partner:'Professional partnership'};
 const dlg=$('request');let active='general';
+const paidProvider=document.querySelector('[data-provider="paid"]');
+if(paidProvider)fetch('/api/availability',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+ if(data?.consultationCheckout!==true)return;
+ const link=document.createElement('a');
+ link.className='button';
+ link.href='/appointment-calendar';
+ link.textContent='Choose a $150 executive consultation';
+ paidProvider.append(link);
+ paidProvider.hidden=false;
+}).catch(()=>{});
 function openRequest(k){if(!names[k]||sending)return;active=k;receiptId=null;$('inquiry').reset();$('preferred').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$('dialogtitle').textContent=names[k];$('dialogdesc').textContent=k==='paid'?'60-minute virtual consultation · $150':'Request availability and next steps.';$('status').hidden=true;$('email-draft').hidden=true;dlg.showModal()}
 document.querySelectorAll('[data-service]').forEach(b=>b.addEventListener('click',()=>openRequest(b.dataset.service)));
 document.querySelector('.close')?.addEventListener('click',()=>{if(!sending)dlg.close()});dlg.addEventListener('cancel',e=>{if(sending)e.preventDefault()});

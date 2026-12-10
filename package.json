@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint . --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/integrations.test.ts tests/calculators.test.ts && node --test tests/readiness-alert.test.mjs tests/diagnostic-scanner.test.mjs",
+    "test": "node --experimental-strip-types --test tests/integrations.test.ts tests/calculators.test.ts && node --test tests/readiness-alert.test.mjs tests/diagnostic-scanner.test.mjs tests/live-checkout.test.mjs",
     "stripe:test-prepare": "node scripts/prepare-stripe-test.mjs",
     "test:providers": "node --experimental-strip-types --import ./tests/integration-fixture-loader.mjs --test tests/integration-fixtures.test.mjs"
   },
@@ -22,6 +22,7 @@
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",

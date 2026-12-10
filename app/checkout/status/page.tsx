@@ -3,6 +3,7 @@ import {redirect} from "next/navigation";
 import {createHash} from "node:crypto";
 import {productionPool,writeInquiry} from "../../api/website-inquiry/db.mjs";
 import {POST as verifyDiagnosticPayment} from "../../api/diagnostic/status/route.js";
+import LiveReceipt from "./live-receipt.jsx";
 export const metadata:Metadata={title:"Payment status | Ledger District",robots:{index:false,follow:false},referrer:"no-referrer"};
 // eslint-disable-next-line @next/next/no-html-link-for-pages -- Full document navigation required by website controller.
 function deterministicUuid(value:string){
@@ -11,9 +12,10 @@ function deterministicUuid(value:string){
  const hex=bytes.toString("hex");
  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
-export default async function Status({searchParams}:{searchParams:Promise<{session_id?:string}>}){
- const {session_id}=await searchParams;
- const testEnabled=process.env.LD_TEST_CHECKOUTS_ENABLED==="true";
+export default async function Status({searchParams}:{searchParams:Promise<{session_id?:string;order?:string}>}){
+ const {session_id,order}=await searchParams;
+ if(order!==undefined) return <LiveReceipt id={order}/>;
+ const testEnabled=process.env.VERCEL_ENV!=="production"&&process.env.LD_TEST_CHECKOUTS_ENABLED==="true";
  const key=process.env.STRIPE_TEST_SECRET_KEY;
  if(testEnabled && typeof session_id==="string" && /^cs_test_[A-Za-z0-9]{8,180}$/.test(session_id) && /^sk_test_[A-Za-z0-9]+$/.test(key||"")){
   try{

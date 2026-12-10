@@ -31,3 +31,13 @@ Unique metadata, canonicals, Organization/Person/Service/BreadcrumbList JSON-LD,
 ## Portal and launch
 
 The secure Ledger District Connect portal is not implemented or active. It remains gated on a selected authentication/database/storage/realtime provider, tenant isolation, MFA, private document access and independent security testing. Do not accept confidential records through the public site. The existing website's approved description accurately identifies the portal as in development. No production deployment, payment, DNS change, email account creation or external provider activation is included in this package.
+
+## Live checkout
+
+The server pins both approved product and price IDs in `lib/live-checkout-config.mjs`. New Checkout Sessions require `LD_LIVE_PAYMENTS_ENABLED=true` and `LD_TEST_CHECKOUTS_ENABLED=false` on Vercel Production, plus the existing Stripe live server key and webhook secret, production Neon writer, inquiry-rate secret, and Resend sender. Leave the live flag false until the owner approves activation.
+
+Apply `db/live-checkout.sql` as the Ledger District Production database owner. The migration reuses the existing CRM and calendar tables and gives `ld_prod_web` only function access to the checkout store. Publish owner-approved one-hour openings in `ledger_district.consultation_slots`. A verified Stripe event releases an expired reservation or confirms a paid appointment. Review any unresolved hold against Stripe before releasing it.
+
+The live Stripe event destination listens on `/api/stripe/webhook`. The checkout status page and diagnostic access endpoint read confirmed receipts. The signed webhook verifies the Stripe Session, records the payment and CRM receipt, confirms an eligible held appointment, and sends separate customer and owner emails. Review payments marked `review` and email retries that exceed the deduplication window. Send virtual meeting joining details after a confirmed appointment.
+
+Run `npm test` and `npm run test:providers` for the application and isolated checkout fixtures.

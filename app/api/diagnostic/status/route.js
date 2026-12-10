@@ -24,23 +24,10 @@ function deterministicUuid(value) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 function configuration(env) {
-  if (env.VERCEL_ENV === 'production' && env.LD_TEST_CHECKOUTS_ENABLED === 'true') {
-    if (!/^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY || '') ||
-        !/^plink_[A-Za-z0-9]+$/.test(env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID || '') ||
-        !/^https:\/\/buy\.stripe\.com\/test_[A-Za-z0-9]+$/.test(env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL || '')) return null;
-    return { key: env.STRIPE_TEST_SECRET_KEY, live: false, link: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL,
-      paymentLinkId: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID };
-  }
-  if (env.VERCEL === '1' && env.VERCEL_ENV === 'production') {
-    if (env.LD_DIAGNOSTIC_LIVE_ENABLED !== 'true') return null;
-    if (!/^sk_live_[A-Za-z0-9]+$/.test(env.STRIPE_LIVE_SECRET_KEY || '') ||
-        !/^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_LIVE_WEBHOOK_SECRET || '')) return null;
-    return { key: env.STRIPE_LIVE_SECRET_KEY, live: true, link: env.LD_DIAGNOSTIC_LIVE_PAYMENT_LINK_URL || '',
-      paymentLinkId: env.LD_DIAGNOSTIC_LIVE_PAYMENT_LINK_ID || '' };
-  }
+  if (env.VERCEL_ENV === 'production') return null;
   if (!/^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY || '') ||
       !/^https:\/\/buy\.stripe\.com\/test_[A-Za-z0-9]+$/.test(env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL || '')) return null;
-  return { key: env.STRIPE_TEST_SECRET_KEY, live: false, link: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_URL || '',
+  return { key: env.STRIPE_TEST_SECRET_KEY,
     paymentLinkId: env.LD_DIAGNOSTIC_TEST_PAYMENT_LINK_ID || '' };
 }
 
@@ -57,7 +44,7 @@ export async function POST(request) {
   try { input = JSON.parse((await readBody(request, 8192)).toString('utf8')); }
   catch (error) { return reply({ error: error instanceof BodyTooLarge ? 'Diagnostic request is too large.' : 'Invalid diagnostic request.' }, error instanceof BodyTooLarge ? 413 : 400); }
   if (!input || typeof input.session_id !== 'string') return reply({ error: 'Invalid payment session.' }, 400);
-  const sessionPattern = config.live ? /^cs_live_[A-Za-z0-9]{8,180}$/ : /^cs_test_[A-Za-z0-9]{8,180}$/;
+  const sessionPattern = /^cs_test_[A-Za-z0-9]{8,180}$/;
   if (!sessionPattern.test(input.session_id)) return reply({ error: 'Invalid payment session.' }, 400);
 
   const name = line(input.name, 100);
@@ -82,7 +69,7 @@ export async function POST(request) {
     return reply({ error: 'Payment verification unavailable.' }, 502);
   }
   if (session.id !== input.session_id || session.object !== 'checkout.session' ||
-      session.livemode !== config.live || session.mode !== 'payment' ||
+      session.livemode !== false || session.mode !== 'payment' ||
       session.status !== 'complete' || session.payment_status !== 'paid' ||
       session.amount_total !== 9900 || session.currency !== 'usd' ||
       session.metadata?.ledger_district_amount !== '9900' ||

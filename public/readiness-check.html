@@ -190,7 +190,7 @@ $('requestClose').onclick=()=>{if(!requestBusy){$('requestPanel').hidden=true;$(
 $('requestDownload').onclick=()=>{if(!lead||!activeRequest)return;download('ledger-district-service-request.txt',requestTypes[activeRequest].title+'\n'+formatLead(lead)+'\nAdditional context: '+$('requestNote').value.trim()+'\n\nThis file has not been submitted by the download action. Contact '+EMAIL+' to request service.','text/plain;charset=utf-8');};
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();if(!lead||!activeRequest||requestBusy||!REQUEST_WEBHOOK_URL)return;const kind=activeRequest;let item=requests.get(kind);if(item?.receipt)return;if(!item){if(!$('requestConsent').checked)return;item={payload:{schema_version:1,event_type:'service_request',request_id:requestId(),request_type:kind,created_at:new Date().toISOString(),assessment:lead,note:$('requestNote').value.trim(),consent:{service_request:true,text:$('requestConsent').parentElement.textContent.trim()}}};requests.set(kind,item);}requestBusy=true;$('requestSubmit').disabled=true;$('requestClose').disabled=true;$('restart').disabled=true;$('requestNote').readOnly=true;$('requestConsent').disabled=true;$('requestStatus').textContent='Submitting your request…';const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);try{const url=new URL(REQUEST_WEBHOOK_URL,location.href);if(url.protocol!=='https:')throw new Error('HTTPS required');const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.payload),credentials:'omit',signal:controller.signal,redirect:'error',cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(data.accepted!==true||data.request_id!==item.payload.request_id||typeof data.receipt_id!=='string'||!data.receipt_id.trim())throw new Error('Missing matching receipt');item.receipt=data.receipt_id;$('requestStatus').textContent='Request received. Reference: '+item.receipt+'. Ledger District will contact you to confirm next steps.';$('requestSubmit').textContent='Request received';}catch{$('requestStatus').textContent='Delivery could not be confirmed. Retry using the same request reference or download your request.';$('requestSubmit').textContent='Retry request';}finally{clearTimeout(timer);requestBusy=false;$('requestClose').disabled=false;$('restart').disabled=busy;$('requestSubmit').disabled=!!item.receipt;}});
 
-let diagnosticPaid=false,diagnosticSession=null,diagnosticUrl='',consultationTestUrl='';
+let diagnosticPaid=false,diagnosticSession=null,diagnosticUrl='',consultationTestUrl='',liveDiagnostic=false,diagnosticBusy=false,liveReceiptId=null;
 async function verifyDiagnosticSession(){
  const params=new URLSearchParams(location.search),session=params.get('session_id');
  if(!session||!lead)return;
@@ -203,8 +203,51 @@ async function verifyDiagnosticSession(){
  }catch{}
 }
 let diagnosticReport=null;
+async function startDiagnosticCheckout(){
+ if(!lead||diagnosticBusy)return;
+ diagnosticBusy=true;
+ $('diagnostic').disabled=true;
+ try{
+  const response=await fetch('/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({service:'diagnostic',attempt:lead.lead_id,name:lead.contact.name,email:lead.contact.email,slot:null,privacy:true})});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error);
+  try{sessionStorage.setItem('ld-diagnostic/'+result.order,JSON.stringify({company:lead.contact.company,year:profile.year,basis:profile.basis}));}catch{}
+  location.assign(result.url);
+ }catch(error){
+  $('delivery').textContent=error.message||'Checkout is temporarily unavailable.';
+  diagnosticBusy=false;
+  $('diagnostic').disabled=false;
+ }
+}
+async function openPaidDiagnostic(){
+ const order=new URLSearchParams(location.search).get('order');
+ if(!order)return;
+ try{
+  const response=await fetch('/api/checkout/receipt?order='+encodeURIComponent(order),{cache:'no-store'});
+  if(!response.ok)return;
+  const receipt=await response.json();
+  if(receipt.id!==order||receipt.service!=='diagnostic'||receipt.state!=='paid')return;
+  let saved;
+  try{saved=JSON.parse(sessionStorage.getItem('ld-diagnostic/'+order));}catch{}
+  profile={year:saved?.year||'Not specified',basis:saved?.basis||'Not specified'};
+  lead={contact:{company:saved?.company||'Ledger District customer'}};
+  diagnosticPaid=true;
+  liveReceiptId=order;
+  sections.forEach(id=>$(id).hidden=true);
+  document.querySelector('main').append($('scannerPanel'));
+  $('scannerPanel').hidden=false;
+  $('scannerStatus').textContent='Payment confirmed. Reference: '+order+'.';
+  $('scannerTitle').focus();
+ }catch{}
+}
 $('diagnostic').onclick=()=>{
- if(!diagnosticPaid){if(diagnosticUrl)location.assign(diagnosticUrl);else $('delivery').textContent='The $99 diagnostic checkout is not enabled for live use.';return;}
+ if(!diagnosticPaid){
+  if(liveDiagnostic)void startDiagnosticCheckout();
+  else if(diagnosticUrl)location.assign(diagnosticUrl);
+  else $('delivery').textContent='The $99 diagnostic checkout is not enabled for live use.';
+  return;
+ }
  $('scannerPanel').hidden=false;$('scannerTitle').focus();$('scannerPanel').scrollIntoView({block:'nearest'});
 };
 $('scanStatement').onclick=()=>{
@@ -220,9 +263,22 @@ $('scanStatement').onclick=()=>{
  }catch(error){diagnosticReport=null;$('scannerStatus').textContent=error.message;$('scannerResults').replaceChildren();}
 };
 $('purgeStatement').onclick=()=>{diagnosticReport=DiagnosticScanner.purgeWorkingData($('statementData')).state;$('scannerResults').replaceChildren();$('diagnosticPrint').replaceChildren();$('scannerStatus').textContent='Working statement data purged from this browser view.';};
-$('closeScanner').onclick=()=>{$('scannerPanel').hidden=true;$('diagnostic').focus();};
+$('closeScanner').onclick=()=>{
+ if(liveReceiptId){location.assign('/checkout/status?order='+encodeURIComponent(liveReceiptId));return;}
+ $('scannerPanel').hidden=true;$('diagnostic').focus();
+};
 $('printDiagnostic').onclick=()=>{if(!diagnosticReport){$('scannerStatus').textContent='Analyze the pasted statement before printing.';return;}document.querySelector('main').classList.add('diagnostic-printing');$('diagnosticPrint').hidden=false;window.print();setTimeout(()=>{document.querySelector('main').classList.remove('diagnostic-printing');$('diagnosticPrint').hidden=true;},1000);};
-fetch('/api/availability',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(data=>{diagnosticUrl=typeof data?.diagnosticUrl==='string'?data.diagnosticUrl:'';consultationTestUrl=typeof data?.consultationUrl==='string'?data.consultationUrl:'';if(diagnosticUrl){$('diagnostic').disabled=false;$('diagnostic').textContent='$99 Zero-Upload P&L Scan';}}).catch(()=>{}).finally(()=>verifyDiagnosticSession());
+fetch('/api/availability',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(data=>{
+ diagnosticUrl=typeof data?.diagnosticUrl==='string'?data.diagnosticUrl:'';
+ consultationTestUrl=typeof data?.consultationUrl==='string'?data.consultationUrl:'';
+ liveDiagnostic=data?.diagnosticCheckout===true;
+ if(liveDiagnostic||diagnosticUrl){
+  $('diagnostic').disabled=false;
+  $('diagnostic').textContent=liveDiagnostic?'Continue to $99 diagnostic checkout':'$99 Zero-Upload P&L Scan · Verify payment';
+ }
+ if(data?.consultationCheckout===true)$('book').textContent='Choose a $150 executive consultation';
+}).catch(()=>{}).finally(()=>verifyDiagnosticSession());
+void openPaidDiagnostic();
 
 </script>
 </body>

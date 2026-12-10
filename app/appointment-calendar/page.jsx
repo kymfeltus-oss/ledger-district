@@ -1,10 +1,28 @@
 import Link from 'next/link';
 import { productionPool } from '../api/website-inquiry/db.mjs';
 import { readCalendar } from './calendar.mjs';
+import { checkoutStore } from '../api/checkout/db.mjs';
+import { liveCheckoutConfig, slotLabel } from '../../lib/live-checkout-config.mjs';
+import CheckoutForm from './checkout-form';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const metadata={title:'Consultation availability | Ledger District',robots:{index:false,follow:false}};
 export default async function AppointmentCalendar(){
+ if (liveCheckoutConfig()?.canStart) {
+  let slots = null;
+  try {
+   slots = (await checkoutStore().slots()).map(slot => ({ id: slot.id, label: slotLabel(slot.starts_at) }));
+  } catch {}
+  return <main className="detail-page"><section className="wrap">
+    <h1>Executive consultation</h1>
+    <p><strong>$150 · 60 minutes · Virtual</strong></p>
+    <p>We confirm your appointment after Stripe verifies payment.</p>
+    {slots === null ? <p>Availability is temporarily unavailable.</p>
+      : slots.length ? <CheckoutForm slots={slots} />
+      : <p>No open appointments are listed in the next 14 days.</p>}
+    <Link href="/consultation">Request a consultation</Link>
+  </section></main>;
+ }
  const result=await readCalendar(process.env,async()=>{
   const q=await productionPool().query('SELECT * FROM ledger_district.website_consultation_availability()');return q.rows;
  });

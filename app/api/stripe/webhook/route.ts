@@ -3,11 +3,12 @@ import { validWebhookSignature } from "@/lib/webhook-signature";
 import { inspectPayment, stripeReconciliationConfigured } from "@/lib/commercial-payments";
 import { recordIntegrationState } from "@/lib/integration-store";
 import { parseStripeEvent, paymentTransition } from "@/lib/stripe-event";
+import { receiveLiveStripeWebhook } from "../../../../lib/live-checkout-core.mjs";
+import { checkoutStore } from "../../checkout/db.mjs";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
-  if (process.env.VERCEL_ENV === "production" &&
-      process.env.LD_TEST_CHECKOUTS_ENABLED !== "true") return Response.json({ error: "Live webhook activation is not enabled for this route." }, { status: 503 });
+  if (process.env.VERCEL_ENV === "production") return receiveLiveStripeWebhook(request, process.env, checkoutStore());
   if (!stripeReconciliationConfigured()) return new Response(null, { status: 503 });
   let raw: Buffer;
   try { raw = await readBody(request, 262144); }
