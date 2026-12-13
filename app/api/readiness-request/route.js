@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { productionPool, writeInquiry } from '../website-inquiry/db.mjs';
+import { ownerEmailAlertsEnabled } from '../../../lib/owner-email-alerts.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,13 +23,14 @@ function line(value, maximum) {
 }
 
 function enabled(env) {
+  const alertsConfigured = !ownerEmailAlertsEnabled(env) ||
+    (env.RESEND_API_KEY && line(env.LD_READINESS_FROM_EMAIL, 254) && email.test(env.LD_READINESS_FROM_EMAIL));
   return env.VERCEL === '1' && env.VERCEL_ENV === 'production' &&
     env.LD_PUBLIC_INQUIRIES_ENABLED === 'true' &&
     /^[a-z0-9.-]+\.neon\.tech$/i.test(env.LD_PROD_DB_HOST || '') &&
     !(env.LD_PROD_DB_HOST || '').includes('-pooler.') &&
     typeof env.LD_PROD_WEB_PASSWORD === 'string' && env.LD_PROD_WEB_PASSWORD.length >= 24 &&
-    /^[0-9a-f]{64}$/i.test(env.LD_INQUIRY_RATE_SECRET || '') &&
-    env.RESEND_API_KEY && line(env.LD_READINESS_FROM_EMAIL, 254) && email.test(env.LD_READINESS_FROM_EMAIL);
+    /^[0-9a-f]{64}$/i.test(env.LD_INQUIRY_RATE_SECRET || '') && alertsConfigured;
 }
 
 function withinBudget(ip) {
@@ -93,6 +95,9 @@ export async function POST(request) {
       privacy: true,
     }, ipToken);
     if (receipt !== input.request_id) throw new Error('CRM receipt mismatch');
+    if (!ownerEmailAlertsEnabled(process.env)) {
+      return reply({ accepted: true, request_id: input.request_id, receipt_id: receipt }, 202);
+    }
 
     const requestLabel = input.request_type === 'executive'
       ? 'Executive consultation — $150/hr'

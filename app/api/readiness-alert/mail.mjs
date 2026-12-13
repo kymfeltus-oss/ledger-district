@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { BodyTooLarge, readBody } from '../../../lib/bounded-body.ts';
+import { ownerEmailAlertsEnabled } from '../../../lib/owner-email-alerts.mjs';
 
 const host = 'www.ledgerdistrict.com';
 const recipient = 'info@ledgerdistrict.com';
@@ -58,7 +59,8 @@ function crmConfiguration(env) {
 }
 
 export function readinessStatus(env) {
-  return reply({ enabled: Boolean(configuration(env)) });
+  const alertsEnabled = ownerEmailAlertsEnabled(env);
+  return reply({ enabled: Boolean(crmConfiguration(env) && (!alertsEnabled || configuration(env))) });
 }
 
 function formatAssessment(input) {
@@ -113,8 +115,9 @@ export async function submitReadiness(request, env, send = fetch, writeCrm = nul
   }
   if (!assessment) return reply({ error: 'Complete the assessment and confirm consent.' }, 400);
 
-  const config = configuration(env);
-  if (!config || !crmConfiguration(env) || typeof writeCrm !== 'function') {
+  const alertsEnabled = ownerEmailAlertsEnabled(env);
+  const config = alertsEnabled ? configuration(env) : null;
+  if ((alertsEnabled && !config) || !crmConfiguration(env) || typeof writeCrm !== 'function') {
     return reply({ error: 'Online assessment delivery is unavailable.' }, 503);
   }
   const client = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() ?? '';
@@ -124,6 +127,8 @@ export async function submitReadiness(request, env, send = fetch, writeCrm = nul
 
   try {
     await writeCrm(assessment);
+    if (!alertsEnabled) return reply({ accepted: true, lead_id: assessment.id }, 202);
+
     const providerMessage = assessment.text;
     const result = await send('https://api.resend.com/emails', {
       method: 'POST',

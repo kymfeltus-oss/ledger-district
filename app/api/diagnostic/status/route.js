@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { productionPool, writeInquiry } from '../../website-inquiry/db.mjs';
+import { ownerEmailAlertsEnabled } from '../../../../lib/owner-email-alerts.mjs';
 import { readBody, BodyTooLarge } from '../../../../lib/bounded-body.ts';
 
 export const runtime = 'nodejs';
@@ -100,7 +101,7 @@ export async function POST(request) {
     if (crmReceipt !== receiptId) throw new Error('CRM mismatch');
 
     let emailAccepted = false;
-    if (process.env.RESEND_API_KEY && process.env.LD_READINESS_FROM_EMAIL) {
+    if (ownerEmailAlertsEnabled(process.env) && process.env.RESEND_API_KEY && process.env.LD_READINESS_FROM_EMAIL) {
       const text = [
         'Ledger District $99 Zero-Upload P&L Diagnostic',
         `CRM receipt: ${crmReceipt}`,
